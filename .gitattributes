@@ -1,2 +1,15 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Git's own config files stay LF so they never produce checkout churn.
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Skill content is read by agents on every platform: keep it LF everywhere.
+*.md text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Windows-only PowerShell snippets may appear in docs; the files themselves stay LF.
+*.ps1 text eol=crlf
