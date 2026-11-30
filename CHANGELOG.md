@@ -68,5 +68,17 @@ an open-source repository.
   and `exists_after=False`.
 - Skill directory structure checked: `SKILL.md` loads, frontmatter `name` and `description` are complete.
 
+### Known limitations / possible follow-ups
+
+Carried over from the author's original `devlog.md` so they are not lost. None of these are implemented yet.
+
+- **Batch deletion, dry-run or JSON output**: if needed, extract `scripts/recycle.ps1` and reference it via
+  `<SKILL_DIR>` rather than keeping PowerShell inline in `SKILL.md`.
+- **Classification edge cases**: if disputes over category boundaries become common, add
+  `references/classification-examples.md` covering cases such as "draft promoted to deliverable",
+  "command-generated artifact" and "file outside the workspace".
+- **Cross-session ledger persistence**: if a ledger must survive across sessions, evaluate a
+  write-to-disk scheme (a workspace `.task-ledger/` directory, or a global directory outside the workspace).
+
 [Unreleased]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/releases/tag/v0.1.0
