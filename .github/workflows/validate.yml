@@ -1,0 +1,48 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate SKILL.md
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run validator
+        run: python scripts/validate_skill.py
+
+  # The runtime resolves a skill by its directory name; a clone must therefore land
+  # in a directory named after the skill. Verify the documented install command works.
+  install-check:
+    name: Fresh clone loads
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone as the README instructs
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/skills"
+          git clone --depth 1 "https://github.com/${{ github.repository }}.git" \
+            "$RUNNER_TEMP/skills/task-file-ledger"
+          test -f "$RUNNER_TEMP/skills/task-file-ledger/SKILL.md"
+
+      - name: Validator passes from the installed location
+        run: |
+          set -euo pipefail
+          python "$RUNNER_TEMP/skills/task-file-ledger/scripts/validate_skill.py" \
+            "$RUNNER_TEMP/skills/task-file-ledger"
