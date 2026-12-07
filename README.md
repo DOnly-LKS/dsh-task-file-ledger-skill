@@ -2,8 +2,8 @@
 
 **[English](#english) · [中文](#中文)**
 
-An agent skill that keeps a classified ledger of every file a task touches, and asks before deleting the
-leftovers.
+An agent skill that keeps a classified ledger of every file a task touches. It records and presents;
+**it never argues for cleanup** — whether to delete process files is always your call.
 
 A skill for [DeepSeek Harness](https://github.com/deepseek-ai) and any runtime that loads `SKILL.md`.
 
@@ -24,20 +24,23 @@ you at every delivery checkpoint — so **you** decide what goes.
 
 - **Classifies every file** into one of six categories:
 
-  | Category | Meaning | Deletable |
+  | Category | Meaning | Delete decision |
   |---|---|---|
-  | Input | Existed before the task, read only | No |
-  | Modified | Existed before, edited / moved / renamed | No |
-  | Process | Created by this task, only needed for intermediate steps | **Yes, with confirmation** |
-  | Result | Created by this task, part of the final delivery | No |
-  | Indirect | Generated in bulk by commands, builds, installs, subagents | No (dir-level entry) |
+  | Input | Existed before the task, read only | Never |
+  | Modified | Existed before, edited / moved / renamed | Never |
+  | Process | Created by this task, only needed for intermediate steps | **Yours to decide — the agent never suggests it** |
+  | Result | Created by this task, part of the final delivery | Never |
+  | Indirect | Generated in bulk by commands, builds, installs, subagents | Never (dir-level entry) |
   | Deleted | Removed during the task; original path and reason kept | n/a |
 
-- **Shows the ledger** as a markdown table at each delivery checkpoint, grouped by category with counts.
-- **Asks before deleting.** If any `Process` files exist, it must ask a two-option question. No silent
-  deletion, and silence or a timeout counts as **No**.
-- **Deletes recoverably.** Files go to the Windows Recycle Bin, one path at a time, with per-path checks
-  (must exist, must belong to this task, must be `Process`, must not be a root / home / system dir or `.git`).
+- **Shows the ledger** as a markdown table at each delivery checkpoint, grouped by category with counts —
+  plain facts only, with no file marked as "suggested for deletion".
+- **Records, does not advocate.** If any `Process` files exist it asks one neutral question — *"N process
+  files this time; clean them up? (yes / no)"* — with the two options presented as equals. There is no
+  recommendation, no "you may clean up anytime" reminder, and silence or a timeout counts as **No**.
+- **Deletes only on an explicit yes**, and only recoverably: files go to the Windows Recycle Bin, one path
+  at a time, with per-path checks (must exist, must belong to this task, must be `Process`, must not be a
+  root / home / system dir or `.git`).
 - **Handles the awkward cases**: a file reclassified mid-task, a "not sure" that becomes `Process` marked
   *pending confirmation*, files deleted partway through (the entry stays, status flips to `Deleted`).
 
@@ -76,10 +79,11 @@ At a delivery checkpoint you get a table like this:
 | # | File | Category | Operation | Note | Deletable |
 |---|---|---|---|---|---|
 | 1 | `C:\data\input.xlsx` | Input | Read | Source data | No |
-| 2 | `C:\data\build_report.py` | Process | Created | Report generator script | Yes |
+| 2 | `C:\data\build_report.py` | Process | Created | Report generator script | Your call |
 | 3 | `C:\data\report.docx` | Result | Created | Final deliverable | No |
 
-…followed by a question offering exactly two choices: delete the process files, or keep them.
+…followed by one neutral question offering two equal choices: clean up the process files, or keep them.
+Nothing is marked as recommended, and declining ends the matter — no repeat reminders.
 
 ### Requirements
 
@@ -139,18 +143,18 @@ changes belong there. Record every change in `CHANGELOG.md` under `Unreleased`, 
 
 - **给每个文件分类**，共六类：
 
-  | 分类 | 定义 | 可删除 |
+  | 分类 | 定义 | 删除决定 |
   |---|---|---|
-  | 输入 | 任务开始前已存在，只读使用，未改动 | 否 |
-  | 修改 | 任务开始前已存在，被编辑、覆盖、移动或重命名 | 否 |
-  | 过程 | 本次任务新建，仅服务于中间步骤 | **是（需确认）** |
-  | 结果 | 本次任务新建，属于最终交付物 | 否 |
-  | 间接产物 | 命令、构建、安装或子代理批量生成 | 否（按目录登记） |
+  | 输入 | 任务开始前已存在，只读使用，未改动 | 永不删除 |
+  | 修改 | 任务开始前已存在，被编辑、覆盖、移动或重命名 | 永不删除 |
+  | 过程 | 本次任务新建，仅服务于中间步骤 | **由你决定；agent 不主动建议删除** |
+  | 结果 | 本次任务新建，属于最终交付物 | 永不删除 |
+  | 间接产物 | 命令、构建、安装或子代理批量生成 | 永不删除（按目录登记） |
   | 已删除 | 任务过程中被删除，保留原路径与原因 | 不适用 |
 
-- **展示台账**：交付节点输出 Markdown 表格，按分类分组并给出统计。
-- **删除前必问**：存在「过程」类文件时，必须用二选一问题询问。不擅自删除；用户沉默、超时或无回答者一律视为**否**。
-- **可恢复删除**：移入 Windows 回收站，逐路径执行，并逐项校验（路径存在、确属本次任务、分类为过程、不是根目录 / 用户目录 / 系统目录 / `.git`）。
+- **展示台账**：交付节点输出 Markdown 表格，按分类分组并给出统计——只陈述事实，不把任何文件标成「建议删除」。
+- **只记录，不劝删**：存在「过程」类文件时，只问一次中性问题——「本次有 N 个过程文档，是否需要清理？（是 / 否）」，两个选项对等呈现。不推荐、不预设，也不会在你拒绝后反复提醒「随时可清理」；沉默、超时或无回答者一律视为**否**。
+- **只有明确选「是」才删除**，且一定可恢复：移入 Windows 回收站，逐路径执行，并逐项校验（路径存在、确属本次任务、分类为过程、不是根目录 / 用户目录 / 系统目录 / `.git`）。
 - **处理边界情况**：分类中途变化（备注「原为过程，后转为结果」）、拿不准的标为「过程 + 待确认」、中途被删的文件保留条目并把状态改为「已删除」。
 
 ### 安装

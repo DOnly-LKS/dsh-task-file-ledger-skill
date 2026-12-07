@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+Fixes a behavioural drift: real-world use showed the agent steering users toward deleting process files,
+which contradicts the skill's purpose. The ledger records and presents; it does not advocate cleanup.
+
+### Changed
+
+- **Deletion is now explicitly the user's decision, never the agent's suggestion.** The category table no
+  longer pre-marks Process files as deletable ("是"); it now reads "仅由用户决定" / "user decides".
+- **The delivery checklist no longer flags files as "suggested for deletion".** Step 2 previously instructed
+  the agent to mark 建议删除的过程文档, which pushed cleanup on every delivery. It now requires plain
+  fact-statement only.
+- **The follow-up sentence "告知用户可随时说『清理本任务过程文档』" is removed.** It kept nudging the user
+  toward cleanup after they had already declined.
+- **The question is now standardised and neutral**: "本次有 N 个过程文档，是否需要清理？（是 / 否）", with
+  explicitly equal options and an explicit ban on "建议清理" / "顺便清理掉" phrasing.
+- `description` now states the non-advocacy rule in the trigger text itself, so the behaviour is set before
+  the body loads.
+- Added a "核心原则：只记录，不替用户做主" section at the top of the body, and a matching line in 安全红线.
+- README updated in both languages to describe the neutral-question behaviour.
+
 ### Added
 
 - `scripts/validate_skill.py` — checks `SKILL.md` frontmatter rules (name format and length, description
@@ -16,12 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and repository layout.
 - `.gitignore`.
 
-### Changed
+### Migration notes
 
-- `SKILL.md` gains the optional frontmatter fields `license`, `compatibility`, and
-  `metadata` (`author`, `version`, `repository`) so non-DSH clients can read it. **No behavioural change** —
-  the trigger conditions, categories, delivery flow and deletion rules are byte-for-byte identical to 0.1.0.
-- `devlog.md` is superseded by this file, converted to Keep a Changelog format.
+No action needed for existing installs beyond `git pull`. Behaviour changes immediately for any session that
+loads the skill after the update; earlier sessions keep the old prompt semantics.
 
 ## [0.1.0] - 2026-11-30
 
@@ -80,5 +99,6 @@ Carried over from the author's original `devlog.md` so they are not lost. None o
 - **Cross-session ledger persistence**: if a ledger must survive across sessions, evaluate a
   write-to-disk scheme (a workspace `.task-ledger/` directory, or a global directory outside the workspace).
 
-[Unreleased]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/releases/tag/v0.1.0
