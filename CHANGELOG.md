@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
+Makes the skill safe to install on macOS and Linux. The ledger and the delivery checklist were always
+platform independent, but the deletion step was written for Windows only and the body invited the agent to
+"use an equivalent method" elsewhere — which in practice invites a permanent `rm`. That invitation is gone.
+
+### Changed
+
+- **Automatic deletion is now explicitly Windows-only.** On every other platform the agent records, asks,
+  and then keeps every file, reporting that cleanup is unsupported on this platform.
+- **A hard ban on unrecoverable deletion** is added to 安全红线 and to the platform gate: no `rm`, `del`,
+  `Remove-Item`, `shutil.rmtree`, no `osascript`, no `mv` into a trash directory used as a workaround.
+- **A failed delete now means stop and report**, not "try another way". The body says so in both the gate
+  and 安全红线.
+- The old wording "其他平台请改用等价的可恢复删除方式" is removed; it delegated the decision to the agent,
+  which is exactly how a permanent delete gets improvised.
+- `compatibility` now separates the two promises: ledger and checklist on Windows / macOS / Linux,
+  automatic cleanup on Windows only.
+- `description` states the platform boundary up front, so the constraint binds before the body loads.
+- The display template no longer uses `C:\...` example paths, and notes that a filename containing `|` or a
+  newline (legal on macOS/Linux) must be escaped or rewritten so the markdown table does not break.
+- Deletion instructions now require resolving symlinks, junctions and 8.3 short names before comparing
+  paths, instead of relying on plain string prefixes.
+
+### Notes
+
+- macOS / Linux cleanup is a known limitation, not a defect. Enabling it requires the system trash API
+  (`NSFileManager.trashItem`, or the `trash` CLI which calls the same interface) **and** a post-delete check
+  that the original path is gone. Until both hold, those platforms stay record-only.
+
 ## [0.2.0] - 2026-12-07
 
 Fixes a behavioural drift: real-world use showed the agent steering users toward deleting process files,
@@ -99,6 +129,7 @@ Carried over from the author's original `devlog.md` so they are not lost. None o
 - **Cross-session ledger persistence**: if a ledger must survive across sessions, evaluate a
   write-to-disk scheme (a workspace `.task-ledger/` directory, or a global directory outside the workspace).
 
-[Unreleased]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill/releases/tag/v0.1.0

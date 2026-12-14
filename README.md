@@ -88,9 +88,13 @@ Nothing is marked as recommended, and declining ends the matter — no repeat re
 ### Requirements
 
 - A runtime that loads `SKILL.md` (developed and verified on DeepSeek Harness).
-- **Windows** for the deletion step as written — it uses PowerShell's
-  `Microsoft.VisualBasic.FileIO.FileSystem` to send files to the Recycle Bin. On another OS, swap in that
-  platform's recoverable-delete call; the ledger and confirmation rules are platform independent.
+- **The ledger and the checklist work on Windows, macOS and Linux.** The deletion step is **Windows-only**
+  as written — it uses PowerShell's `Microsoft.VisualBasic.FileIO.FileSystem` to send files to the Recycle
+  Bin. On macOS and Linux the skill records, asks, and then **keeps every file**, reporting that cleanup is
+  not supported on this platform.
+- **No platform ever performs an unrecoverable delete.** `rm`, `del`, `Remove-Item` and `shutil.rmtree` are
+  banned outright. The whole point of asking first is that the files remain recoverable, so if the platform
+  has no trash API the agent stops instead of improvising one.
 - A tool for asking the user a question (`ask_user_question` in DSH). Without an answerer the skill keeps
   every file and reports it.
 
@@ -196,7 +200,8 @@ git -C "$env:USERPROFILE\.dsh\skills\task-file-ledger" checkout v0.1.0
 ### 环境要求
 
 - 支持 `SKILL.md` 的运行时（在 DeepSeek Harness 上开发并验证）。
-- 删除步骤按现状需要 **Windows**：用 PowerShell 的 `Microsoft.VisualBasic.FileIO.FileSystem` 把文件送入回收站。其他系统请替换为该平台的可恢复删除方式；台账与确认规则与平台无关。
+- **台账与清单在 Windows / macOS / Linux 上都可用。** 删除步骤按现状**仅支持 Windows**：用 PowerShell 的 `Microsoft.VisualBasic.FileIO.FileSystem` 把文件送入回收站。在 macOS 与 Linux 上，技能会记录、会询问，然后**保留全部文件**，并说明当前平台不支持清理。
+- **任何平台都不做不可恢复的删除。** `rm`、`del`、`Remove-Item`、`shutil.rmtree` 一律禁止。先询问的意义就在于文件始终可找回，所以平台没有回收站接口时，agent 应当停手，而不是另找办法。
 - 一个向用户提问的工具（DSH 中是 `ask_user_question`）。没有回答者时，技能保留全部文件并如实报告。
 
 ### 目录结构

@@ -1,11 +1,11 @@
 ---
 name: task-file-ledger
-description: "任务文件台账：任务涉及任何文件创建/编辑/移动/删除时启用，持续记录并按输入/修改/过程/结果/间接产物/已删除分类；每个交付节点展示清单，是否清理过程文档完全交由用户决定，agent 不主动建议、不主动执行删除。Use at the start of any file-producing task and at every delivery checkpoint; maintain a classified file ledger and let the user decide whether to delete process files — never suggest or perform deletion on your own."
+description: "任务文件台账：任务涉及任何文件创建/编辑/移动/删除时启用，持续记录并按输入/修改/过程/结果/间接产物/已删除分类；每个交付节点展示清单，是否清理过程文档完全交由用户决定，agent 不主动建议、不主动执行删除。记录与清单跨平台通用；自动清理仅在 Windows 可用并走回收站，macOS/Linux 只记录不删除，禁止降级为 rm 等永久删除。Use at the start of any file-producing task and at every delivery checkpoint; maintain a classified file ledger and let the user decide whether to delete process files — never suggest or perform deletion on your own. Ledger works on any OS; automatic cleanup is Windows-only and goes to the Recycle Bin — on macOS/Linux record only, and never fall back to an unrecoverable delete."
 license: MIT
-compatibility: "DeepSeek Harness (DSH) 等支持 SKILL.md 的 agent 运行时。删除步骤使用 PowerShell 的 Microsoft.VisualBasic.FileIO（Windows 回收站）；其他平台请改用等价的可恢复删除方式。"
+compatibility: "DeepSeek Harness (DSH) 等支持 SKILL.md 的 agent 运行时。台账记录与交付清单跨平台可用（Windows / macOS / Linux）。自动删除仅支持 Windows（PowerShell 的 Microsoft.VisualBasic.FileIO，移入回收站）；macOS / Linux 上只记录不删除，绝不降级为永久删除。"
 metadata:
   author: DOnly-LKS
-  version: "0.2.0"
+  version: "0.3.0"
   repository: https://github.com/DOnly-LKS/dsh-task-file-ledger-skill
 ---
 
@@ -66,13 +66,31 @@ metadata:
 
 | # | 文件 | 分类 | 操作 | 说明 | 可删除 |
 |---|---|---|---|---|---|
-| 1 | C:\...\input.xlsx | 输入 | 读取 | 原始数据 | 否 |
-| 2 | C:\...\build_report.py | 过程 | 新建 | 生成报告脚本 | 用户决定 |
-| 3 | C:\...\report.docx | 结果 | 新建 | 最终交付 | 否 |
+| 1 | `<workspace>/input.xlsx` | 输入 | 读取 | 原始数据 | 否 |
+| 2 | `<workspace>/build_report.py` | 过程 | 新建 | 生成报告脚本 | 用户决定 |
+| 3 | `<workspace>/report.docx` | 结果 | 新建 | 最终交付 | 否 |
+
+实际展示时用真实绝对路径。文件名含 `|` 或换行时（macOS/Linux 允许，Windows 不允许），需转义或改写，避免破坏表格结构。
 
 ## 删除执行
 
-只有用户明确选择“是”之后才执行删除。删除方式固定为移入 Windows 回收站（可恢复）。逐路径执行，禁止通配符，使用 `-LiteralPath` 等价语义：
+只有用户明确选择“是”之后才执行删除。**自动删除仅支持 Windows**；其他平台一律不执行删除。
+
+### 平台门槛（先判断，再决定是否删除）
+
+先确认当前平台。**只有 Windows 才继续执行删除流程**；Windows 上用下文的回收站方式，可恢复。
+
+非 Windows 平台（macOS、Linux 等）：
+
+- **不执行任何删除动作**。禁止 `rm`、`unlink`、`osascript`、`mv` 到回收站，也禁止以“临时文件”“测试”为名做等价删除。
+- **不得因为删不掉而换一种手段重试**。删除失败不是“换个办法再试”的信号，而是“停手报告”的信号。
+- 在交付说明中如实报告：“当前平台不支持自动清理，本次 N 个过程文档已全部保留”，并列出路径，方便用户自行处理。
+
+这条门槛的理由是可恢复性：本技能的删除承诺是“进回收站、能找回”。`rm` 是永久删除，无法兑现这个承诺，因此**任何情况下都不允许降级到永久删除**。
+
+### Windows 执行方式
+
+逐路径执行，禁止通配符，使用 `-LiteralPath` 等价语义：
 
 ```powershell
 Add-Type -AssemblyName Microsoft.VisualBasic
@@ -80,12 +98,22 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($abs, 'OnlyErrorDialogs', 'SendToRecycleBin')
 ```
 
-删除前逐项确认：路径存在、确属本次任务、分类为过程、不在输入/修改/结果/间接产物清单、不是工作区根目录、用户目录、系统目录、`.git`，也不是指向外部的符号链接。删除后逐项验证不存在，状态改为“已移入回收站”。失败项保留并说明原因，不重试破坏性操作。工作区外路径删除需走沙箱审批；审批不可用时保留并报告。
+删除前逐项确认：路径存在、确属本次任务、分类为过程、不在输入/修改/结果/间接产物清单、不是工作区根目录、用户目录、系统目录、`.git`，也不是指向外部的符号链接。
+
+路径比较前必须先规范化（`Resolve-Path`、解析符号链接与 junction），再做包含判断；`/private/tmp`、`/var` 这类系统符号链接与 Windows 的 8.3 短名、junction、云同步重解析点都会让纯字符串前缀比较误判。
+
+删除后逐项验证不存在，状态改为“已移入回收站”。失败项保留并说明原因，不重试破坏性操作。工作区外路径删除需走沙箱审批；审批不可用时保留并报告。
+
+### 其他平台（暂不自动删除）
+
+macOS / Linux 上不提供自动删除，属于已知限制而非缺陷。若将来支持，需满足两条前提才可启用：使用系统回收站 API（macOS 为 `NSFileManager.trashItem`，或经 `trash` CLI 调用同一套接口），且删除后在交付中验证原路径确已消失。**在满足这两条之前，保持“只记录、不删除”。**
 
 ## 安全红线
 
 - 未得到明确“是”前不删任何文件；用户沉默、超时、无回答者（定时/自动会话）一律视为“否”，保留并报告。
 - **不主动建议清理**：可以中立地询问，但不得推荐删除、不得评价文件该不该删、不得提醒“可随时清理”。
+- **绝不永久删除**：不执行 `rm`、`del`、`Remove-Item`、`shutil.rmtree` 等不可恢复的删除。删除只能走平台回收站，且非 Windows 平台不删除。
+- 删除失败即停手报告，不换手段重试。
 - 不删输入、修改、结果、间接产物（除非用户单独明确同意）、用户既有文件、台账记录本身。
 - 用户要求删“结果”或“输入”时单独确认并说明后果，不混入过程文档批量删除。
 - 任务中途用户说“不用记录/不用问”时，遵从当次指令。
